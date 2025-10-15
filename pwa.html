@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Commerce PWA</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f5f5f5; }
+    h1 { color: #0d6efd; }
+    .products { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+    .card { background: #fff; padding: 12px; border-radius: 8px; width: 150px; box-shadow: 0 2px 6px rgba(0,0,0,0.1);}
+    button { padding: 6px 12px; margin-top: 8px; border: none; border-radius: 4px; background-color: #0d6efd; color: white; cursor: pointer; }
+    #cart { margin-top: 30px; background: #fff; padding: 12px; border-radius: 8px; max-width: 400px; }
+  </style>
+</head>
+<body>
+  <h1>E-Commerce PWA</h1>
+  <button id="notifyBtn">Send Notification</button>
+  
+  <div class="products" id="products"></div>
+
+  <div id="cart">
+    <h3>Your Cart</h3>
+    <ul id="cartItems"></ul>
+    <p id="cartTotal">Total: $0</p>
+  </div>
+
+  <script>
+    const products = [
+      { id: 1, name: "Shoes", price: 50 },
+      { id: 2, name: "Bag", price: 30 },
+      { id: 3, name: "Watch", price: 80 }
+    ];
+
+    const productsDiv = document.getElementById('products');
+    const cartItemsUl = document.getElementById('cartItems');
+    const cartTotalP = document.getElementById('cartTotal');
+
+    let cart = JSON.parse(localStorage.getItem('cart')) || [];
+
+    function renderProducts() {
+      productsDiv.innerHTML = '';
+      products.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `<h3>${p.name}</h3><p>$${p.price}</p><button onclick="addToCart(${p.id})">Add to Cart</button>`;
+        productsDiv.appendChild(div);
+      });
+    }
+
+    function renderCart() {
+      cartItemsUl.innerHTML = '';
+      let total = 0;
+      cart.forEach(item => {
+        const li = document.createElement('li');
+        li.textContent = `${item.name} x ${item.quantity} - $${item.price * item.quantity}`;
+        cartItemsUl.appendChild(li);
+        total += item.price * item.quantity;
+      });
+      cartTotalP.textContent = `Total: $${total}`;
+      localStorage.setItem('cart', JSON.stringify(cart));
+    }
+
+    function addToCart(id) {
+      const product = products.find(p => p.id === id);
+      const existing = cart.find(c => c.id === id);
+      if(existing){
+        existing.quantity++;
+      } else {
+        cart.push({...product, quantity: 1});
+      }
+      renderCart();
+      sendPush(`${product.name} added to cart`);
+    }
+
+    function sendPush(message) {
+      if ("Notification" in window && Notification.permission !== "denied") {
+        Notification.requestPermission().then(permission => {
+          if(permission === "granted"){
+            navigator.serviceWorker.ready.then(reg => {
+              reg.showNotification("ShopPWA", { body: message, icon: "icon-192.png" });
+            });
+          }
+        });
+      }
+    }
+
+    document.getElementById('notifyBtn').addEventListener('click', () => {
+      sendPush("Check out our latest products!");
+    });
+
+    renderProducts();
+    renderCart();
+
+    // Register service worker for offline caching
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js');
+    }
+  </script>
+</body>
+</html>
